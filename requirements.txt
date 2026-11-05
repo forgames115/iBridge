@@ -1,0 +1,7 @@
+# iBridge dependencies (Windows 10/11, Python 3.10+)
+pymobiledevice3>=4.13
+requests>=2.31
+Flask>=3.0
+Pillow>=10.0
+pywebview>=5.0
+paramiko>=3.4
