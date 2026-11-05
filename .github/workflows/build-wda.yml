@@ -1,0 +1,74 @@
+# Build a fresh, unsigned WebDriverAgent ipa on GitHub's macOS runners.
+# No Mac, no Apple developer account, no money needed.
+#
+# How to use (after this file is committed to your repository):
+#   1. Open github.com -> your repo -> the "Actions" tab
+#      (first time only: click "I understand my workflows, go ahead and enable them")
+#   2. In the left sidebar click "Build WDA ipa" -> "Run workflow" -> green "Run workflow"
+#   3. After ~5-10 minutes: open the finished run, scroll to "Artifacts",
+#      download "WebDriverAgent-ipa" and unzip it -> WebDriverAgent.ipa
+#   4. Install on the phone (AppSync Unified must already be installed):
+#        python -m pymobiledevice3 apps install WebDriverAgent.ipa
+#      If it complains the old one is in the way:
+#        python -m pymobiledevice3 apps uninstall com.facebook.WebDriverAgentRunner.xctrunner
+#      ...then install again.
+#
+# The ipa is intentionally UNSIGNED - your jailbroken phone with AppSync
+# Unified installs and runs it without any Apple certificate.
+
+name: Build WDA ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      xcode_version:
+        description: 'Optional Xcode version, e.g. 16.4 (leave empty = runner default)'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Select Xcode (only when a version was typed in)
+        if: ${{ inputs.xcode_version != '' }}
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s "/Applications/Xcode_${{ inputs.xcode_version }}.app"
+
+      - name: Clone WebDriverAgent (appium master)
+        run: git clone --depth 1 https://github.com/appium/WebDriverAgent.git
+
+      - name: Build unsigned runner app
+        run: |
+          set -x
+          cd WebDriverAgent
+          xcodebuild \
+            -project WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ./dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package ipa
+        run: |
+          APP="WebDriverAgent/dd/Build/Products/Release-iphoneos/WebDriverAgentRunner-Runner.app"
+          if [ ! -d "$APP" ]; then
+            echo "Runner app not found - searching the build tree:"
+            find WebDriverAgent/dd -name "*.app" -maxdepth 6 2>/dev/null || true
+            exit 1
+          fi
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry WebDriverAgent.ipa Payload
+          ls -lh WebDriverAgent.ipa
+
+      - name: Upload artifact (download it from the run page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgent-ipa
+          path: WebDriverAgent.ipa
+          retention-days: 30
