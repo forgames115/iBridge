@@ -72,6 +72,7 @@ partial class MultiBridge {
                     active=waiting.Dequeue();active.State="Beží";cancel=new CancellationTokenSource();
                     try{
                         Persist();RefreshPlans();
+                        if(owner.phones.Any(x=>x.navigating))throw new IOException("Prebieha ovládanie telefónu.");
                         if(owner.group.Checked)throw new IOException("Najprv vypni spoločné ovládanie.");
                         target=ScreenPhone();
                         var id=Device();
@@ -104,7 +105,7 @@ partial class MultiBridge {
         async Task Tap(float x,float y,int button=1){
             Check();target.Touch(button,x,y);
             try{await Pause(65);}finally{if(target.ready)target.Touch(0,x,y);}
-            await Pause(550);
+            await Pause(550);await Observe();
         }
         async Task Swipe(float x,float y,float end,int duration=340,int hold=0){
             Check();target.Touch(1,x,y);float at=y;
@@ -115,7 +116,7 @@ partial class MultiBridge {
                 }
                 if(hold>0)await Pause(hold);
             }finally{if(target.ready)target.Touch(0,x,at);}
-            await Pause(550);
+            await Pause(550);await Observe();
         }
         class Hit{public string Text;public float X,Y;}
         async Task<List<Hit>> ReadScreen(Phone p){
@@ -167,7 +168,7 @@ partial class MultiBridge {
                     if(!await gate.Task)throw new OperationCanceledException();}
                 finally{manual=false;}
             }
-            await Pause(350);
+            await Pause(350);await Observe();
         }
         async Task HomeScreen(){await Tap(.5f,.5f,4);await Pause(420);}
         async Task OpenApp(string label){
@@ -191,13 +192,15 @@ partial class MultiBridge {
             await Pause(350);
             if(j.Mode==modes[4]){await HomeScreen();return;}
             if(j.Mode==modes[5]){await Swipe(.5f,.997f,.49f,350,460);return;}
-            if(j.Mode==modes[7]){Say("OCR • "+(await ReadScreen(target)).Count+" riadkov");return;}
+            if(j.Mode==modes[7]){await Observe();Say("OCR • "+(await ReadScreen(target)).Count+" riadkov");return;}
             if(j.Mode==modes[6]){await CloseInstagram();return;}
             if(j.Mode==modes[2]||j.Mode==modes[3]){
                 await OpenApp("Doritos Legacy");
-                if(!await Find(new[]{"Instagram"},true))await Manual("V Doritos Legacy otvor zoznam kontajnerov pre Instagram.");
-                if(!await Find(new[]{j.Profile},true))await Manual("Vyber kontajner "+j.Profile+" pre Instagram.");
-                await Manual("Potvrď, že aktívny kontajner je "+j.Profile+".");
+                string selection=String.IsNullOrWhiteSpace(j.Container)?j.Profile:j.Container;
+                await Manual("V Doritos otvor Containers. Vyber "+selection+" a potvrď Switch. Pokračuj, keď ho vidíš v Current Session.");
+                var card=(await ReadScreen(target)).Where(x=>x.Y<.36f).ToArray();
+                if(!card.Any(x=>Match(x.Text,selection))||!card.Any(x=>Match(x.Text,"Active")))
+                    await Manual("Horná karta nepotvrdila "+selection+" ako Active. Skontroluj názov pred otvorením Instagramu.");
             }
             await OpenApp("Instagram");
             if(j.Mode==modes[1]||j.Scrolls>0){
@@ -211,7 +214,7 @@ partial class MultiBridge {
             if(!await Find(new[]{j.Profile},false))await Manual("OCR nepotvrdilo @"+j.Profile+". Pokračuj iba ak ide o tento profil.");
             if(j.Hash!=await Task.Run(()=>Digest(j.Media)))throw new IOException("Súbor sa zmenil.");
             await Manual("Vytvor Reel s presným súborom "+Path.GetFileName(j.Media)+". Vyber ho ručne vo Fotkách. Otvor prázdne pole popisu. OK vloží popis.");
-            if(j.Caption.Length>0){Check();target.PasteText(j.Caption);await Pause(350);target.CmdV();}
+            if(j.Caption.Length>0){Check();target.PasteText(j.Caption);await Pause(350);target.CmdV();await Pause(500);await Observe();}
             await Manual("Skontroluj @"+j.Profile+", video "+Path.GetFileName(j.Media)+" a popis:\n"+j.Caption+"\n\nZverejnenie vykonaj ručne v Instagrame. Pokračuj po dokončení. Potom otvorím prepínač na zavretie Instagramu.");
             await CloseInstagram();
         }

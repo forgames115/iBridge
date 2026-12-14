@@ -15,7 +15,7 @@ using System.Security.Cryptography;
 
 partial class MultiBridge {
     public class Job {
-        public string Name="",Profile="",Media="",Hash="",Caption="",Prompt="",Mode="Instagram",State="Uložené";
+        public string Container="",Name="",Profile="",Media="",Hash="",Caption="",Prompt="",Mode="Instagram",State="Uložené";
         public int Scrolls;
         public bool Daily,Armed;
         public long Due;
@@ -34,14 +34,16 @@ partial class MultiBridge {
         string s=input.ToLowerInvariant();
         var when=Regex.Match(s,@"\b([01]?\d|2[0-3]):([0-5]\d)\b");
         if(when.Success)j.Due=NextTime(int.Parse(when.Groups[1].Value),int.Parse(when.Groups[2].Value),DateTime.Now).Ticks;
-        var prof=Regex.Match(input,@"(?:@|(?:profil|konto|container|profile)\s*[:=]?\s*[""']?)([a-zA-Z0-9._]{1,30})",RegexOptions.IgnoreCase);
+        var prof=Regex.Match(input,@"(?:@|(?:profil|konto|profile)\s*[:=]?\s*[""']?)([a-zA-Z0-9._]{1,30})",RegexOptions.IgnoreCase);
         if(prof.Success)j.Profile=prof.Groups[1].Value;
+        var box=Regex.Match(input,@"\bContainer\s+\d+\b",RegexOptions.IgnoreCase);
+        if(box.Success)j.Container=box.Value;
         var count=Regex.Match(s,@"\b(\d{1,2})\s*(x|krát|krat|reels?|scroll)");
         if(count.Success)j.Scrolls=Math.Min(30,int.Parse(count.Groups[1].Value));
         else if(s.Contains("scroll")&&j.Scrolls==0)j.Scrolls=1;
         var cap=Regex.Match(input,@"(?:popis|caption)\s*[:=]?\s*[""“](.+?)[""”]",RegexOptions.IgnoreCase);
         if(cap.Success)j.Caption=cap.Groups[1].Value;
-        if(Regex.IsMatch(s,@"postn|zverej|publ|pridať video|nahrať video"))j.Mode=modes[3];
+        if(Regex.IsMatch(s,@"post|zverej|publ|pridať video|nahrať video"))j.Mode=modes[3];
         else if(s.Contains("doritos")||s.Contains("container"))j.Mode=modes[2];
         else if(s.Contains("zavri")||s.Contains("zatvor")||s.Contains("close instagram"))j.Mode=modes[6];
         else if(s.Contains("reel")||s.Contains("scroll"))j.Mode=modes[1];
@@ -60,7 +62,7 @@ partial class MultiBridge {
         Saved data=new Saved();
         JavaScriptSerializer json=new JavaScriptSerializer();
         ListBox media=new ListBox(),tasks=new ListBox();
-        TextBox name=new TextBox(),caption=new TextBox(),profile=new TextBox(),prompt=new TextBox(),log=new TextBox();
+        TextBox container=new TextBox(),name=new TextBox(),caption=new TextBox(),profile=new TextBox(),prompt=new TextBox(),log=new TextBox();
         DateTimePicker due=new DateTimePicker();
         ComboBox mode=new ComboBox();
         NumericUpDown count=new NumericUpDown();
@@ -68,21 +70,25 @@ partial class MultiBridge {
         Label status=new Label();
         System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=1000};
         bool quit,loading,locked;
-        static Color ink=Color.FromArgb(21,34,52), accent=Color.FromArgb(12,104,101);
+        static Color ink=Color.FromArgb(40,43,50), accent=Color.FromArgb(15,116,91);
         T Put<T>(T c,int x,int y,int w,int h) where T:Control{
+            if(c is TextBox||c is ListBox||c is ComboBox||c is NumericUpDown){c.BackColor=Color.FromArgb(32,34,40);c.ForeColor=Color.White;}
+            if(c is ListBox)(c as ListBox).BorderStyle=BorderStyle.None;
+            if(c is TextBox)(c as TextBox).BorderStyle=BorderStyle.FixedSingle;
+            if(c is Button)c.Cursor=Cursors.Hand;
             c.SetBounds(x,y,w,h);Controls.Add(c);return c;
         }
-        void LabelAt(string s,int x,int y,int w){Put(new Label{Text=s,ForeColor=ink},x,y,w,23);}
+        void LabelAt(string s,int x,int y,int w){Put(new Label{Text=s,ForeColor=Color.Gainsboro},x,y,w,23);}
         Button Btn(string s,int x,int y,int w,Action action,bool main=false){
             var b=Put(new Button{FlatStyle=FlatStyle.Flat,Text=s,ForeColor=Color.White,BackColor=main?accent:ink},x,y,w,33);
             b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>{try{action();}catch(Exception ex){Say(ex.Message);}};return b;
         }
         internal StudioWindow(MultiBridge m){
-            owner=m;Font=new Font("Segoe UI",9);BackColor=Color.FromArgb(241,246,248);ForeColor=ink;
+            owner=m;Font=new Font("Segoe UI",9);BackColor=Color.FromArgb(16,17,21);ForeColor=Color.Gainsboro;
             Text="iBridge Studio   /   Úlohy a médiá";AutoScroll=true;AutoScrollMinSize=new Size(866,645);
             var area=Screen.PrimaryScreen.WorkingArea;ClientSize=new Size(Math.Min(890,area.Width-42),Math.Min(661,area.Height-70));
             StartPosition=FormStartPosition.Manual;Location=new Point(area.Left+14,area.Top+10);
-            Put(new Label{Text="iBridge   /   Studio",Font=new Font("Segoe UI Semibold",16)},16,10,250,37);
+            Put(new Label{Text="Plánovač",Font=new Font("Segoe UI Semibold",16)},16,10,250,37);
             Put(status,267,19,580,27);status.TextAlign=ContentAlignment.TopRight;
             LabelAt("MÉDIÁ    •    súbory, Ctrl+V alebo potiahnutie",18,58,385);
             media.HorizontalScrollbar=true;media.IntegralHeight=false;Put(media,18,83,381,99);
@@ -90,7 +96,7 @@ partial class MultiBridge {
             media.DoubleClick+=(o,e)=>Preview();
             Btn("Pridať",18,189,84,Pick);Btn("Vložiť",108,189,82,PasteMedia);Btn("Náhľad",196,189,90,Preview);Btn("Odobrať",292,189,107,RemoveMedia);
             Btn("12 Pro  →  Filza",18,230,184,()=>SendMedia(true),true);Btn("12 Pro  →  Fotky",209,230,190,()=>SendMedia(false),true);
-            LabelAt("PRIPNUTÉ ÚLOHY   •   označ viac pre poradie",18,280,385);
+            LabelAt("FRONTA    /    Ctrl + klik pre viac úloh",18,280,385);
             tasks.SelectionMode=SelectionMode.MultiExtended;tasks.HorizontalScrollbar=true;tasks.IntegralHeight=false;
             Put(tasks,18,305,381,131);tasks.SelectedIndexChanged+=(o,e)=>{if(!loading&&tasks.SelectedItems.Count==1)LoadJob((Job)tasks.SelectedItem);};
             Btn("Spustiť výber",18,444,133,QueueSelection,true);Btn("Naplánovať",157,444,127,Arm);Btn("Vypnúť čas",290,444,109,Disarm);
@@ -99,8 +105,8 @@ partial class MultiBridge {
             LabelAt("PRÍKAZ PRE 12 PRO",422,58,218);Put(ai,645,54,208,26);ai.Text="Lokálna AI  /  Ollama";
             prompt.Multiline=true;prompt.ScrollBars=ScrollBars.Vertical;Put(prompt,422,83,423,65);
             Btn("Rozobrať príkaz",422,155,166,Interpret,true);Btn("Prečítať obraz",595,155,135,ReadOnly);Btn("Pomoc",737,155,108,HelpBox);
-            LabelAt("Názov úlohy",422,199,209);LabelAt("Profil / kontajner",645,199,196);
-            Put(name,422,221,214,26);Put(profile,645,221,200,26);
+            LabelAt("Názov úlohy",422,199,146);LabelAt("Instagram",580,199,120);LabelAt("Kontajner",709,199,136);
+            Put(name,422,221,148,26);Put(profile,580,221,119,26);Put(container,709,221,136,26);
             LabelAt("Postup",422,254,265);LabelAt("Počet posunov",709,254,136);
             mode.DropDownStyle=ComboBoxStyle.DropDownList;mode.Items.AddRange(modes);Put(mode,422,276,279,28);
             count.Maximum=30;Put(count,709,276,136,28);
@@ -109,7 +115,7 @@ partial class MultiBridge {
             due.Format=DateTimePickerFormat.Custom;due.CustomFormat="dd.MM.yyyy   HH:mm";due.ShowUpDown=true;
             Put(due,422,421,213,28);daily.Text="Denne  /  čas PC";Put(daily,647,418,198,28);
             Btn("Uložiť a pripnúť",422,458,157,SaveJob,true);Btn("Spustiť teraz",586,458,135,RunEditor);Btn("Kópia popisu",727,458,118,()=>{if(caption.Text.Length>0)Clipboard.SetText(caption.Text);});
-            LabelAt("Automatizácia iba na 12 Pro. Zverejnenie potvrdíš ručne.",422,503,430);
+            Put(vision,422,498,235,29);LabelAt("Zverejnenie ručne",685,505,163);
             log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Vertical;log.BackColor=ink;log.ForeColor=Color.White;
             Put(log,18,537,827,95);
             KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)CancelAll();if(e.Control&&e.KeyCode==Keys.V&&(Clipboard.ContainsFileDropList()||Clipboard.ContainsImage())){e.SuppressKeyPress=true;PasteMedia();}};
@@ -128,7 +134,7 @@ partial class MultiBridge {
         void HelpBox(){MessageBox.Show("Príklad: o 16:30 otvor Doritos pre @kolo2, Instagram, posuň 3 reels a priprav post s caption \"Ahoj\".\n\nRozobrať príkaz iba vyplní návrh. Vyber video, ulož plán a stlač Naplánovať. Ctrl + klik vyberie viac plánov. Spustiť výber ich vykoná zhora nadol. Esc zastaví frontu. Dvojklik na médium otvorí náhľad.\n\nCtrl+V v okne telefónu posiela text. Ctrl+Shift+V iba kopíruje text do telefónu. Nechaj zapnutú synchronizáciu schránky v TrollVNC.","iBridge Studio");}
         internal void ShowPanel(){if(!Visible)Show();WindowState=FormWindowState.Normal;Activate();DeviceStatus();}
         internal void Shutdown(){quit=true;timer.Stop();CancelAll();Close();}
-        void Say(string msg){if(IsDisposed)return;log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"   "+msg+Environment.NewLine);owner.Note(msg);}
+        void Say(string msg){if(IsDisposed)return;if(log.TextLength>12000)log.Clear();log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"   "+msg+Environment.NewLine);owner.Note(msg);}
         void Persist(){
             if(readcheck)return;
             if(locked)throw new IOException("Zápis zablokovaný.");
@@ -162,17 +168,17 @@ partial class MultiBridge {
             try{
                 var id=Device().Id;var path=media.SelectedItem as string;if(!File.Exists(path))throw new IOException("Vyber médium.");
                 Say("Prenášam "+Path.GetFileName(path)+" na 12 Pro…");
-                await Task.Run(()=>{if(filza)CopyUSB(id,path);else Upload(id,path);});
+                if(!filza)await owner.ReadyPhotos(id);await Task.Run(()=>{if(filza)CopyUSB(id,path);else Upload(id,path);});
                 Say(filza?"Filza: /var/mobile/Media/Downloads/iBridge":"Fotky potvrdili import.");
             }catch(Exception e){Say(e.Message+(filza?"":" Otvor iBridge Photos alebo použi Filzu."));}
         }
         void NewJob(){tasks.ClearSelected();LoadJob(new Job{Name="Úloha "+(data.Jobs.Count+1),Due=DateTime.Now.AddMinutes(10).Ticks});}
         void LoadJob(Job j){
-            name.Text=j.Name;profile.Text=j.Profile;caption.Text=j.Caption;mode.SelectedItem=j.Mode;count.Value=j.Scrolls;
+            container.Text=j.Container;name.Text=j.Name;profile.Text=j.Profile;caption.Text=j.Caption;mode.SelectedItem=j.Mode;count.Value=j.Scrolls;
             daily.Checked=j.Daily;due.Value=new DateTime(j.Due);prompt.Text=j.Prompt;
             media.ClearSelected();if(data.Media.Contains(j.Media))media.SelectedItem=j.Media;
         }
-        Job Editor(){var d=due.Value;return new Job{Name=name.Text.Trim(),Profile=profile.Text.Trim().TrimStart('@'),Media=media.SelectedItem as string??"",Caption=caption.Text,Mode=(string)mode.SelectedItem,Prompt=prompt.Text,Scrolls=(int)count.Value,Daily=daily.Checked,Due=new DateTime(d.Year,d.Month,d.Day,d.Hour,d.Minute,0).Ticks};}
+        Job Editor(){var d=due.Value;return new Job{Container=container.Text.Trim(),Name=name.Text.Trim(),Profile=profile.Text.Trim().TrimStart('@'),Media=media.SelectedItem as string??"",Caption=caption.Text,Mode=(string)mode.SelectedItem,Prompt=prompt.Text,Scrolls=(int)count.Value,Daily=daily.Checked,Due=new DateTime(d.Year,d.Month,d.Day,d.Hour,d.Minute,0).Ticks};}
         void RefreshPlans(){
             loading=true;var sel=tasks.SelectedItems.Cast<Job>().ToArray();tasks.Items.Clear();
             foreach(var job in data.Jobs){int i=tasks.Items.Add(job);if(sel.Contains(job))tasks.SetSelected(i,true);}loading=false;

@@ -103,12 +103,12 @@ partial class MultiBridge : Form {
         internal bool navigating;
         volatile int previewWidth=400;
         void AddNavigation(){
-            var bar=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=44,RowCount=1,ColumnCount=3,Padding=new Padding(3),BackColor=Color.FromArgb(15,26,42)};
+            var bar=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=44,RowCount=1,ColumnCount=3,Padding=new Padding(3),BackColor=Color.FromArgb(16,17,21)};
             string[] labels={"Späť","Domov","Apky"};
             for(int j=0;j<3;j++){
                 int action=j;
                 bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/3));
-                var button=new Button{Text=labels[j],Font=new Font("Segoe UI",9),TabStop=false,Dock=DockStyle.Fill,FlatStyle=FlatStyle.Flat,ForeColor=Color.White,BackColor=Color.FromArgb(42,72,105)};
+                var button=new Button{Text=labels[j],Font=new Font("Segoe UI",9),TabStop=false,Dock=DockStyle.Fill,FlatStyle=FlatStyle.Flat,ForeColor=Color.White,BackColor=Color.FromArgb(40,43,50)};
                 button.FlatAppearance.BorderSize=0;
                 button.Click+=(s,e)=>{box.Focus();host.Human(this);Navigate(action);};
                 bar.Controls.Add(button,j,0);
@@ -375,7 +375,7 @@ asyncio.run(send())");
         return peers;
     }
     Button Add(string text,int x,int y,int width,Action run){
-        Button b=new Button{Text=text,Left=x,Top=y,Width=width,Height=37,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(42,72,105)};
+        Button b=new Button{Text=text,Left=x,Top=y,Width=width,Height=37,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(40,43,50)};
         b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>run();Controls.Add(b);return b;
     }
     void Scan(){
@@ -385,7 +385,7 @@ asyncio.run(send())");
             Detect(ids);
             foreach(var p in phones.ToArray())if(!ids.Contains(p.id))p.Close();
             list.Items.Clear();foreach(int id in ids)list.Items.Add(id,ids.Length==1);
-            Note(ids.Length==0?"Pripoj iPhone dátovým káblom.":"Filza  /var/mobile/Media/Downloads/iBridge\r\nPriamy import do Fotiek vyžaduje otvorenú aplikáciu iBridge Photos.");
+            Note(ids.Length==0?"Pripoj iPhone dátovým káblom.":"Filza  /var/mobile/Media/Downloads/iBridge\r\nFotky  •  iBridge Photos sa otvorí cez živý obraz.");
         }catch(Exception e){Note(e.Message);}
     }
     void ShowPhones(){
@@ -396,11 +396,14 @@ asyncio.run(send())");
         int i=0;
         foreach(int id in ids){
             var old=phones.FirstOrDefault(item=>item.id==id);
-            if(old!=null&&old.ready){old.WindowState=FormWindowState.Normal;old.Activate();i++;continue;}
+            if(old!=null&&old.ready&&(ids.Length==1||old.TopLevel)){old.WindowState=FormWindowState.Normal;if(old.TopLevel)old.Activate();else old.BringToFront();i++;continue;}
             if(old!=null)old.Close();
             var p=new Phone(this,id){fast=speed.Checked,secret=password.Text,StartPosition=FormStartPosition.Manual};
             p.SetBounds(rect.Left+445+i*cw,rect.Top,cw,Math.Min(rect.Height,cw*2+76));
-            p.FormClosed+=(s,e)=>phones.Remove(p);phones.Add(p);p.Show(this);i++;
+            p.FormClosed+=(s,e)=>phones.Remove(p);phones.Add(p);if(ids.Length==1 && muxPort==27015 && !benchmark && !separate){
+                p.TopLevel=false;p.FormBorderStyle=FormBorderStyle.None;p.Dock=DockStyle.Fill;
+                screen.Controls.Add(p);p.Show();p.BringToFront();
+            }else p.Show(this);i++;
         }
         password.Clear();
     }
@@ -412,20 +415,72 @@ asyncio.run(send())");
             var files=pick.FileNames;
             filza.Enabled=upload.Enabled=false;Note(local?"Prenášam do Filzy…":"Prenášam do Fotiek…");
             try{
-                var results=await Task.WhenAll(ids.Select(id=>Task.Run(()=>{
+                var results=await Task.WhenAll(ids.Select(async id=>{
+                    try{
+                        if(!local)await ReadyPhotos(id);
+                        return await Task.Run(()=>{
                     int n=0;
                     try{foreach(string file in files){if(local)CopyUSB(id,file);else Upload(id,file);n++;}return "USB "+id+": uložených "+n;}
                     catch(Exception ex){return "USB "+id+" ("+n+"/"+files.Length+"): "+ex.Message;}
-                })));
+                });}catch(Exception err){return "USB "+id+" • "+err.Message;}}));
                 Note((local?"Filza  /var/mobile/Media/Downloads/iBridge\r\n":"")+String.Join(Environment.NewLine,results));
             }finally{filza.Enabled=upload.Enabled=true;}
         }
+    }
+    bool separate;
+    Panel screen=new Panel{BackColor=Color.FromArgb(7,8,10)};
+    void Title(string text,int x,int y,int width,int size,Color color){
+        Controls.Add(new Label{Text=text,Left=x,Top=y,Width=width,Height=size+20,Font=new Font("Segoe UI Semibold",size),ForeColor=color});
+    }
+    void Dashboard(){
+        var mint=Color.FromArgb(87,227,181);
+        ClientSize=new Size(1090,696);MinimumSize=new Size(945,647);
+        FormBorderStyle=FormBorderStyle.Sizable;MaximizeBox=true;StartPosition=FormStartPosition.CenterScreen;
+        foreach(var c in Controls.OfType<Label>().Where(c=>c!=note))c.Visible=false;
+        var buttons=Controls.OfType<Button>().ToArray();
+        foreach(var b in buttons){b.Cursor=Cursors.Hand;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(47,102,88);}
+        Title("iBridge",22,13,142,21,Color.White);
+        Title("STUDIO   /   USB",158,27,175,9,mint);
+        Title("Zariadenia",22,85,191,13,Color.White);
+        buttons[0].SetBounds(244,80,127,35);
+        list.SetBounds(22,134,349,112);list.Font=new Font("Segoe UI",9);list.BackColor=Color.FromArgb(26,28,33);
+        group.SetBounds(22,258,349,40);group.Text="Spoločné ovládanie";group.TextAlign=ContentAlignment.MiddleCenter;
+        group.FlatAppearance.BorderColor=Color.FromArgb(63,68,77);
+        Title("Heslo VNC",22,318,143,10,Color.Silver);
+        password.SetBounds(165,315,206,30);password.BackColor=list.BackColor;password.ForeColor=Color.White;password.BorderStyle=BorderStyle.FixedSingle;
+        speed.SetBounds(22,357,349,31);speed.Text="Rýchly prenos obrazu";
+        buttons[1].SetBounds(22,408,349,44);buttons[1].Text="Pripojiť vybrané";buttons[1].BackColor=Color.FromArgb(15,116,91);
+        buttons[2].SetBounds(200,460,171,38);buttons[2].Text="Odpojiť";
+        Add("Samostatné okná",22,460,170,()=>{
+            foreach(var p in phones.Where(z=>!z.TopLevel).ToArray())p.Close();
+            separate=true;try{ShowPhones();}finally{separate=false;}
+        });
+        Title("Stav pripojenia",22,523,315,10,mint);
+        note.SetBounds(22,555,349,114);note.ForeColor=Color.Silver;note.Font=new Font("Segoe UI",9);
+        screen.SetBounds(392,14,350,666);screen.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom;
+        screen.Controls.Add(new Label{Text="Živý obraz\n\nVyber iPhone a klikni na Pripojiť.",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Silver});
+        Controls.Add(screen);
+        Title("Prenos médií",764,85,296,13,Color.White);
+        upload.SetBounds(764,134,302,44);upload.BackColor=Color.FromArgb(15,116,91);
+        filza.SetBounds(764,187,302,39);
+        Title("Plánovač   /   12 Pro",764,270,300,13,Color.White);
+        buttons[5].SetBounds(764,319,302,44);buttons[5].Text="Médiá a plánovač";
+        Title("Rýchle ovládanie",764,413,300,13,Color.White);
+        for(int i=0;i<3;i++){int j=i;Add(new[]{"Späť","Domov","Apky"}[j],764+103*i,460,96,()=>{
+            var p=phones.FirstOrDefault(z=>z.ready&&list.CheckedItems.Contains(z.id));
+            if(p==null){Note("Pripoj vybraný iPhone.");return;}
+            Human(p);p.Navigate(j);
+        });}
+        Title("Ctrl + V    ·    vložiť v okne telefónu",764,531,319,9,Color.Silver);
+        Title("Esc    ·    zastaviť úlohu v plánovači",764,561,319,9,Color.Silver);
+        foreach(Control c in Controls)if(c.Left>=764)c.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+        if(Screen.PrimaryScreen.WorkingArea.Height<735)WindowState=FormWindowState.Maximized;
     }
     MultiBridge(){
         Text="iBridge Studio   /   USB";ClientSize=new Size(435,580);Font=new Font("Segoe UI",10);
         StartPosition=FormStartPosition.Manual;Location=Screen.PrimaryScreen.WorkingArea.Location;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
-        BackColor=Color.FromArgb(15,26,42);ForeColor=Color.White;
+        BackColor=Color.FromArgb(16,17,21);ForeColor=Color.White;
         Controls.AddRange(new Control[]{list,group,password,note,speed,
             new Label{Text="iPhone  /  USB",Left=18,Top=18,Width=200},
             new Label{Text="VNC heslo (voliteľné)",Left=18,Top=231,Width=190}});
@@ -444,13 +499,13 @@ asyncio.run(send())");
         filza=Add("Odoslať do Filzy",18,316,192,()=>Import(true));
         upload=Add("Do Fotiek cez aplikáciu",220,316,195,()=>Import(false));
         Add("Médiá a plánovač    /    iPhone 12 Pro",18,520,397,()=>Studio().ShowPanel());
-        Shown+=(s,e)=>{Scan();if(benchmark)for(int i=0;i<list.Items.Count;i++)list.SetItemChecked(i,true);if(list.Items.Count==1||benchmark)ShowPhones();if(muxPort==27015&&!benchmark)Studio();};
-        FormClosing+=(s,e)=>{if(studio!=null)studio.Shutdown();};
+        Dashboard();Shown+=(s,e)=>{Scan();if(benchmark)for(int i=0;i<list.Items.Count;i++)list.SetItemChecked(i,true);if(list.Items.Count==1||benchmark)ShowPhones();if(muxPort==27015&&!benchmark)Studio();};
+        FormClosing+=(s,e)=>{if(studio!=null)studio.Shutdown();foreach(var p in phones.ToArray())p.Close();};
     }
     [STAThread] static int Main(string[] args){
         Application.EnableVisualStyles();
         if(args.Length>0&&args[0]=="--selftest")return SelfTest();
-        if(args.Length>0&&args[0]=="--readcheck"){
+        if(args.Length>0&&(args[0]=="--readcheck"||args[0]=="--photocheck")){
             readcheck=true;Application.ThreadException+=(o,err)=>{Console.WriteLine(err.Exception.ToString());Environment.Exit(1);};
             int result=1;
             var main=new MultiBridge();
@@ -461,6 +516,12 @@ asyncio.run(send())");
                     int index=main.list.Items.IndexOf(id);main.list.SetItemChecked(index,true);
                     if(!main.phones.Any(x=>x.id==id))main.ShowPhones();
                     for(int i=0;i<80&&!main.phones.Any(p=>p.id==id&&p.ready);i++)await Task.Delay(100);
+                    if(args[0]=="--photocheck"){
+                        if(args.Length>2&&args[2]=="--home"){var pp=main.phones.Single(x=>x.id==id);pp.Navigate(1);await Task.Delay(1800);pp.Navigate(1);await Task.Delay(1800);}
+                        await main.ReadyPhotos(id);
+                        if(args.Length>1)await Task.Run(()=>Upload(id,args[1]));
+                        Console.WriteLine("OK Photos");result=0;return;
+                    }
                     var lines=await main.Studio().VerifyRead();
                     Console.WriteLine("iPhone 12 Pro / USB "+id+" / OCR lines: "+lines);result=0;
                 }catch(Exception ex){Console.WriteLine(ex.Message);}finally{main.Close();}
