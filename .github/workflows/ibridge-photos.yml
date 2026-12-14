@@ -19,8 +19,8 @@ jobs:
           mkdir -p "$app"
           cp WindowsUSB/Photos/Info.plist "$app/"
           plutil -lint "$app/Info.plist"
-          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -fblocks -O2 -framework Foundation -framework UIKit -framework Photos WindowsUSB/Photos/main.m -o "$app/iBridgePhotos"
-          codesign -s - "$app"
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -fblocks -O2 -framework Foundation -framework CoreGraphics -framework UIKit -framework Photos WindowsUSB/Photos/main.m -o "$app/iBridgePhotos"
+          codesign --force -s - "$app"
           zip -qr iBridgePhotos.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
