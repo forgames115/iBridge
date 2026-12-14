@@ -1,13 +1,13 @@
 name: iBridge Photos for iPhone
 on:
   push:
-    branches: [windows-usb-vnc]
+    branches: [studio-12pro]
     paths: ['WindowsUSB/Photos/**', '.github/workflows/ibridge-photos.yml']
 permissions:
   contents: read
 jobs:
   package:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
