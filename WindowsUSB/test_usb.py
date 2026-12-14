@@ -8,7 +8,7 @@ Image.new("RGB", (50, 100), "navy").save(data, "PNG")
 frame = base64.b64encode(data.getvalue()).decode()
 calls = []
 def serve(listener):
-    while True:
+    while len(calls) < 8:
         c, _ = listener.accept()
         with c, c.makefile("rb") as f:
             n, version, kind, tag = struct.unpack("<IIII", f.read(16))
@@ -38,8 +38,11 @@ def serve(listener):
 with socket.socket() as sock:
     sock.bind(("127.0.0.1",0))
     sock.listen()
-    threading.Thread(target=serve,args=(sock,),daemon=True).start()
+    server = threading.Thread(target=serve,args=(sock,),daemon=True)
+    server.start()
     subprocess.run([str(Path("iBridgeUSB.exe").resolve()),"--mock",str(sock.getsockname()[1])],check=True,timeout=25)
+    server.join(2)
+    assert not server.is_alive()
     assert [p.split("/")[-1] for p,b in calls] == ["session","size","screenshot","tap","touchAndHold","dragfromtoforduration","keys","homescreen"]
     assert calls[3][1] == {"x":5,"y":6}
     assert calls[4][1]["duration"] == 1
