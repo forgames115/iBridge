@@ -3,6 +3,8 @@
 #import <CommonCrypto/CommonDigest.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
 
 static BOOL readAll(int fd, void *p, size_t n) {
     while (n) {
@@ -17,6 +19,7 @@ static BOOL readAll(int fd, void *p, size_t n) {
 @property(strong,nonatomic) UIWindow *window;
 @property(strong,nonatomic) UILabel *label;
 @property(atomic) int listener;
+@property(atomic) int retries;
 @property(atomic) BOOL active;
 @end
 
@@ -55,15 +58,27 @@ static BOOL readAll(int fd, void *p, size_t n) {
             int on=1;
             setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&on,sizeof(on));
             if(fd<0 || bind(fd,(struct sockaddr *)&addr,sizeof(addr)) || listen(fd,3)){
-                if(fd>=0)close(fd); [self status:@"USB port nie je dostupný."]; return;
+                int error=errno;
+                if(fd>=0)close(fd);
+                if(error==EADDRINUSE && self.retries++<5){
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,300*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+                        if(self.active && self.listener<0)[self applicationDidBecomeActive:app];
+                    });
+                }else [self status:@"USB port nie je dostupný."];
+                return;
             }
-            self.listener=fd;
+            fcntl(fd,F_SETFL,fcntl(fd,F_GETFL,0)|O_NONBLOCK);
+            self.retries=0;self.listener=fd;
             app.idleTimerDisabled=YES;
             [self status:@"iBridge USB\n\nPripravené na import do Fotiek.\nNechaj toto okno otvorené."];
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
                 while(self.listener==fd && self.active){
                     int client=accept(fd,NULL,NULL);
-                    if(client<0)break;
+                    if(client<0){
+                        if(errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR){usleep(60000);continue;}
+                        break;
+                    }
+                    fcntl(client,F_SETFL,fcntl(client,F_GETFL,0)&~O_NONBLOCK);
                     @autoreleasepool {
                         int yes=1;
                         setsockopt(client,SOL_SOCKET,SO_NOSIGPIPE,&yes,sizeof(yes));
