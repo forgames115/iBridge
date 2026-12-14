@@ -1,0 +1,3 @@
+# iBridge Plus
+Spusti iBridgePlus.exe. Verzia obsahuje funkcie iBridge Run a samostatný prenos cez USB do priečinka /var/mobile/Media/Downloads/iBridge. Označ zariadenia a zvoľ Odoslať do Filzy. Otvor priečinok vo Filze a cez zdieľanie ulož podporované médiá do Fotiek. Tento postup funguje aj bez aktívneho TrollVNC. Vyžaduje spárované zariadenie, Apple Mobile Device Service, Python 3.12 v lokálnom profile Windows a pymobiledevice3 (testovaná verzia 11.50.0). Tlačidlo Do Fotiek cez aplikáciu vyžaduje spustenú iBridge Photos na telefóne.
+SHA-256 e389517f05962e88a9991debd4f9e9f26fbae392f25c17696b6cb4e15bbb8291
