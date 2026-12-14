@@ -1,0 +1,28 @@
+name: iBridge Photos for iPhone
+on:
+  push:
+    branches: [windows-usb-vnc]
+    paths: ['WindowsUSB/Photos/**', '.github/workflows/ibridge-photos.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          app=Payload/iBridgePhotos.app
+          mkdir -p "$app"
+          cp WindowsUSB/Photos/Info.plist "$app/"
+          plutil -lint "$app/Info.plist"
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -fblocks -O2 -framework Foundation -framework UIKit -framework Photos WindowsUSB/Photos/main.m -o "$app/iBridgePhotos"
+          codesign -s - "$app"
+          zip -qr iBridgePhotos.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iBridgePhotos-for-signing
+          path: iBridgePhotos.ipa
