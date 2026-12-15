@@ -236,13 +236,25 @@ partial class MultiBridge {
                     Say("Spracúvam lokálne cez Ollama…");
                     var input=prompt.Text;
                     string result=await Task.Run(()=>Local(input));
-                    j=Parse(result,j);j.Prompt=input;
+                    j=MergeSuggestion(input,result,j);
                 }else j=Parse(prompt.Text,j);
                 var matched=data.Media.Where(f=>j.Prompt.IndexOf(Path.GetFileName(f),StringComparison.OrdinalIgnoreCase)>=0).ToArray();
                 if(matched.Length==1)j.Media=matched[0];
                 if(matched.Length>1)throw new IOException("Viac zhôd. Vyber jeden súbor.");
                 LoadJob(j);Say("Skontroluj návrh vrátane času a profilu, potom ho ulož alebo spusti.");
             }catch(Exception e){Say(ai.Checked?"Lokálny model nedostupný alebo neplatný návrh. Vypni AI pre príkazy bez modelu. "+e.Message:e.Message);}
+        }
+        internal static Job MergeSuggestion(string input,string result,Job current){
+            var candidate=current.Copy();
+            try{return Parse(input,candidate);}
+            catch(IOException){
+                // Parse has already extracted the user's explicit parameters.
+                // Only infer a missing action, never model-generated targets or schedule.
+                candidate.Mode=Parse(result,new Job()).Mode;
+                candidate.Prompt=input;
+                candidate.Daily=Regex.IsMatch(input,"denne|každý deň|daily",RegexOptions.IgnoreCase);
+                return candidate;
+            }
         }
         static string Local(string prompt){
             if(prompt.Length>1800)throw new IOException("Príkaz je príliš dlhý.");
@@ -261,6 +273,8 @@ partial class MultiBridge {
     static int SelfTest(){
         var j=Parse("o 16:30 otvor Doritos pre @kolo2, 3 reels a postni video caption \"Ahoj svet\"",new Job());
         if(j.Mode!=modes[3]||j.Profile!="kolo2"||j.Scrolls!=3||j.Caption!="Ahoj svet"||new DateTime(j.Due).Hour!=16||new DateTime(j.Due).Minute!=30)return 1;
+        var merged=StudioWindow.MergeSuggestion("O 16:30 otvor Instagram pre @kolo2 a posun 3 reels. Container 3","Instagram",new Job());
+        if(merged.Profile!="kolo2"||merged.Container!="Container 3"||merged.Scrolls!=3||new DateTime(merged.Due).Hour!=16||new DateTime(merged.Due).Minute!=30)return 6;
         if(NextTime(15,0,new DateTime(2026,1,1,16,0,0)).Day!=2)return 2;
         if(new Metadata{Model="iPhone13,3"}.Name!="iPhone 12 Pro")return 3;
         var snap=new JavaScriptSerializer();var saved=new Saved();saved.Jobs.Add(j);

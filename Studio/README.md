@@ -1,6 +1,6 @@
 # iBridge Studio 2 · Windows 10
 
-Stiahni [iBridgeStudio.exe](https://github.com/forgames115/iBridge/raw/refs/heads/studio-12pro/Studio/iBridgeStudio.exe). Na PC môže byť nová zostava pomenovaná iBridgeStudio2.exe. Pôvodný [iBridge Plus](https://github.com/forgames115/iBridge/tree/stable/ibridge-plus-9354396/WindowsUSB) zostáva samostatne.
+Stiahni [iBridgePhotos.ipa](https://github.com/forgames115/iBridge/raw/refs/heads/studio-12pro/Studio/iBridgePhotos.ipa) a [iBridgeStudio.exe](https://github.com/forgames115/iBridge/raw/refs/heads/studio-12pro/Studio/iBridgeStudio.exe). Na PC môže byť nová zostava pomenovaná iBridgeStudio2.exe. Pôvodný [iBridge Plus](https://github.com/forgames115/iBridge/tree/stable/ibridge-plus-9354396/WindowsUSB) zostáva samostatne.
 
 ## Prenos na jeden alebo viac iPhonov
 
@@ -17,7 +17,7 @@ Pole Instagram je meno profilu. Pole Kontajner je samostatný názov, napríklad
 
 ## Plánovanie
 
-3. Klikni na Médiá a plánovač. Pre plánovač musí byť skupinové ovládanie vypnuté. Na skúšku zadaj „Prečítať displej OCR“, vyber Rozobrať príkaz a Spustiť teraz. Skontroluj výsledok v spodnom zázname.
+1. Klikni na Médiá a plánovač. Pre plánovač musí byť skupinové ovládanie vypnuté. Na skúšku zadaj „Prečítať displej OCR“, vyber Rozobrať príkaz a Spustiť teraz. Skontroluj výsledok v spodnom zázname.
 2. Príklad „O 16:30 otvor Doritos pre @kolo2, Instagram a posuň 3 reels.“ iba vyplní návrh po kliknutí na Rozobrať príkaz. Skontroluj profil a čas. Uložiť a pripnúť nevytvára aktívny časovač. Zvoľ Naplánovať alebo Spustiť výber. Na druhú úlohu klikni Nová úloha, aby sa neprepísala vybratá. Pomocou Ctrl vyber viac úloh a spusti ich zhora nadol.
 3. Denná úloha používa lokálny čas Windows. Čas je začiatok postupu, zverejnenie je ručné. PC musí byť zapnutý, program spustený, telefón odomknutý a jeho obraz pripojený. Zmeškanie viac než dve minúty nevyvolá oneskorené spustenie po návrate. STOP zastaví frontu, Vypnúť čas zruší ďalšie termíny.
 

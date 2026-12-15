@@ -1,5 +1,11 @@
 # iBridge Studio · plán vývoja
 
+## Studio 2
+
+- Na 12 Pro prešli opakované otvorenia prijímača a prenosy JPG a MP4. Na iPhonoch 8 a 8 Plus treba otestovať ich rozloženie a podpis IPA.
+- Na testovacom obrázku Moondream odpovedal približne za 74 sekúnd. Model je voliteľný. Na rýchle kroky používaj OCR.
+- Qwen v skúške vynechal parametre. Lokálny parser preto uprednostňuje priamo zadaný čas, profil, počet posunov a kontajner.
+
 ## Čo je pripravené
 
 | Etapa | Výsledok | Overenie |

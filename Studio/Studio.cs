@@ -440,7 +440,7 @@ asyncio.run(send())");
         var buttons=Controls.OfType<Button>().ToArray();
         foreach(var b in buttons){b.Cursor=Cursors.Hand;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(47,102,88);}
         Title("iBridge",22,13,142,21,Color.White);
-        Title("STUDIO   /   USB",158,27,175,9,mint);
+        Title("STUDIO   /   USB",172,27,175,9,mint);
         Title("Zariadenia",22,85,191,13,Color.White);
         buttons[0].SetBounds(244,80,127,35);
         list.SetBounds(22,134,349,112);list.Font=new Font("Segoe UI",9);list.BackColor=Color.FromArgb(26,28,33);
